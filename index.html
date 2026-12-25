@@ -588,7 +588,7 @@ details p{font-size:14px;margin:8px 0 0}
     audioDone=null;
     $("#audioLen").textContent="曲を確認しています…";
     let dur=await getDuration(file);
-    if(!dur&&isMp3(file)){const r=await mp3Rate(file).catch(()=>0);if(r)dur=file.size/r;}
+    if(!dur&&isMp3(file)){const r=await mp3Rate(file).catch(()=>0);if(r)dur=(file.size-id3Size(new Uint8Array(await file.slice(0,10).arrayBuffer())))/r;}
     audioSrc={file,dur};
     audioEstimate();
     return true;
@@ -646,10 +646,11 @@ details p{font-size:14px;margin:8px 0 0}
     if(!long){
       let buf,off=start;
       if(isMp3(file)&&dur&&total&&file.size>1.5e6){
-        const bps=file.size/dur;
-        const a=Math.max(0,Math.floor((start-2)*bps)),z=Math.min(file.size,Math.ceil((start+total+2)*bps));
+        // 先頭の曲名・表紙画像（ID3）は音ではないので、その分をよけて位置を計算する
+        const id3=id3Size(new Uint8Array(await file.slice(0,10).arrayBuffer())), bps=(file.size-id3)/dur;
+        const from=Math.max(0,Math.floor((start-2)*bps)), a=id3+from, z=Math.min(file.size,id3+Math.ceil((start+total+2)*bps));
         buf=await decodeAB(ctx,await file.slice(a,z).arrayBuffer());
-        off=Math.max(0,start-a/bps);
+        off=Math.max(0,start-from/bps);
       }else{
         buf=await decodeAB(ctx,await file.arrayBuffer());
       }
